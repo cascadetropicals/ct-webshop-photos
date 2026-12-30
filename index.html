@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Webshop Photos</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Webshop Photos">
+<meta name="theme-color" content="#145c47">
+<link rel="manifest" href="manifest.webmanifest?v=1">
+<link rel="icon" href="icon.svg?v=1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<script>
+  // This page only holds the home-screen icon. The app itself is the Apps Script web app below.
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbxJ9EkUDrQ5QZI6N84iA2xmo92y6ePazCiSXWRZzRY8EUVgIIS9nhqyCud5rgg8dL2NlA/exec';
+  // Opened from the home screen (?go): straight to the app. Opened from the plain link: show the page,
+  // and put ?go in the address so the icon added from here goes straight to the app.
+  if (location.search === '?go') location.replace(APP_URL);
+  else history.replaceState(null, '', '?go');
+</script>
+<style>
+  :root{color-scheme:light;}
+  *{box-sizing:border-box;}
+  body{margin:0;min-height:100vh;background:#EDF1EB;color:#13241A;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;}
+  main{width:100%;max-width:380px;text-align:center;}
+  img{width:104px;height:104px;border-radius:24px;}
+  h1{font-size:26px;line-height:1.2;margin:16px 0 20px;}
+  .open{display:block;background:#145c47;color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:15px;}
+  .how{background:#fff;border:1px solid #D3DCD1;border-radius:12px;padding:14px 16px;margin-top:20px;text-align:left;font-size:15px;}
+  .how p{margin:6px 0 0;}
+</style>
+</head>
+<body>
+<main>
+  <img src="apple-touch-icon.png?v=1" alt="">
+  <h1>Webshop Photos</h1>
+  <a class="open" id="open" href="https://script.google.com/macros/s/AKfycbxJ9EkUDrQ5QZI6N84iA2xmo92y6ePazCiSXWRZzRY8EUVgIIS9nhqyCud5rgg8dL2NlA/exec">Open the app</a>
+  <div class="how">
+    <strong>Put it on your home screen (once)</strong>
+    <p><b>iPhone (Safari):</b> tap Share, then "Add to Home Screen".</p>
+    <p><b>Android (Chrome):</b> tap the ⋮ menu, then "Add to Home screen".</p>
+  </div>
+</main>
+</body>
+</html>
