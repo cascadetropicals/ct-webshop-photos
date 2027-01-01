@@ -196,6 +196,8 @@
   .fb-err{color:var(--bad);font-size:14px;font-weight:600;margin:10px 0 0;min-height:20px;}
   .fb-send{display:block;width:100%;min-height:48px;margin-top:8px;border:1px solid var(--leaf);border-radius:8px;background:var(--leaf);color:var(--leaf-ink);font-size:15px;font-weight:600;}
   .fb-send:disabled{opacity:.5;}
+  .limit-sheet{width:min(440px,92vw);font-size:15px;}
+  .limit-sheet p{margin:0 0 12px;}
   /* ===== Phone list view: compact, scrolls away (must stay last) ===== */
   @media (max-width:640px){
     .list-toolbar{padding:10px 12px;}
@@ -312,6 +314,19 @@
       <button class="primary" id="photo-accept" style="display:none;">Accept &amp; save</button>
     </div>
     <button class="fb-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>
+  </div>
+</div>
+
+<div class="overlay" id="limit-overlay">
+  <div class="sheet limit-sheet" role="alertdialog" aria-modal="true" aria-labelledby="limit-title">
+    <h2 id="limit-title">Photo limit reached</h2>
+    <p>The app can only edit a set number of whole-plant photos each month, and they are all used.</p>
+    <p><b>You did nothing wrong, and your photo is not lost.</b> It is saved in the Drive folder "Originals".</p>
+    <p>Close-ups of the leaves still work. Please tell Mika that the limit is reached.</p>
+    <div class="photo-actions">
+      <button class="primary" id="limit-closeup">Take the close-up</button>
+      <button id="limit-ok">OK</button>
+    </div>
   </div>
 </div>
 
@@ -1028,6 +1043,7 @@
           .processPhoto(photoItem.code, shrunkBase64, !closeup);
       });
       photoOriginalFileId = result.originalFileId;
+      if (result.limitReached){ const e = new Error('limit'); e.limit = true; throw e; }
 
       // 3) Put the cutout on a white square and compress to JPEG.
       photoSetStatus('Finishing image…');
@@ -1044,7 +1060,12 @@
       document.getElementById('photo-accept').style.display = 'inline-block';
       document.getElementById('photo-take').textContent = 'Retake';
     } catch (err) {
-      photoSetStatus('Could not edit the photo: ' + (err && err.message ? err.message : err), 'error');
+      if (err && err.limit){
+        photoSetStatus('Not edited: the photo limit for this month is used up.', 'error');
+        document.getElementById('limit-overlay').classList.add('open');
+      } else {
+        photoSetStatus('Could not edit the photo: ' + (err && err.message ? err.message : err), 'error');
+      }
     }
     photoBusy = false;
     document.getElementById('photo-take').disabled = false;
@@ -1162,6 +1183,14 @@
     }).saveFinalPhoto(photoItem.code, photoItem.name, photoItem.size, photoFinalBase64, photoOriginalFileId, savedStep);
   });
 
+
+  // ---------- Photo limit popup ----------
+
+  document.getElementById('limit-ok').addEventListener('click', function(){ document.getElementById('limit-overlay').classList.remove('open'); });
+  document.getElementById('limit-closeup').addEventListener('click', function(){
+    document.getElementById('limit-overlay').classList.remove('open');
+    document.getElementById('photo-step-2').click();
+  });
 
   // ---------- Feedback: tap the thing, the app takes the screenshot ----------
   // Same way as in the CRM, Plan del Dia, CT App and Count Cycle. Server side: Feedback.gs.
