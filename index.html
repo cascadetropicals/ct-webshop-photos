@@ -3,43 +3,1536 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Webshop Photos</title>
+<title>Webshop Image Audit</title>
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1D6A42">
 <meta name="apple-mobile-web-app-title" content="Webshop Photos">
-<meta name="theme-color" content="#145c47">
-<link rel="manifest" href="manifest.webmanifest?v=1">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" href="icon.svg?v=1" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
-<script>
-  // This page only holds the home-screen icon. The app itself is the Apps Script web app below.
-  var APP_URL = 'https://script.google.com/macros/s/AKfycbxJ9EkUDrQ5QZI6N84iA2xmo92y6ePazCiSXWRZzRY8EUVgIIS9nhqyCud5rgg8dL2NlA/exec';
-  // Opened from the home screen (?go): straight to the app. Opened from the plain link: show the page,
-  // and put ?go in the address so the icon added from here goes straight to the app.
-  if (location.search === '?go') location.replace(APP_URL);
-  else history.replaceState(null, '', '?go');
-</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{color-scheme:light;}
+  /* ===== Design tokens (Plan del Día design system). Light mode only. ===== */
+  :root{
+    --bg:#EDF1EB; --surface:#FFFFFF; --surface-2:#F5F8F3; --ink:#13241A; --muted:#5A6A5F; --line:#D3DCD1;
+    --leaf:#1D6A42; --leaf-ink:#FFFFFF;
+    --tag:#F2C230; --tag-ink:#3A2C00;
+    --frame:#18261D;
+    --of:#2B6C99;   --of-bg:#E1EDF6;
+    --rec:#3B8737;  --rec-bg:#E2F1DF;
+    --gen:#986A2D;  --gen-bg:#F4E9D9;
+    --warn:#A86A10; --warn-bg:#FCEFD3;
+    --bad:#B42318;  --bad-bg:#FDE5E2;
+    --good:#1C7442; --good-bg:#DDF2E4;
+    --display:'Barlow Condensed','Arial Narrow',sans-serif;
+    --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+    color-scheme:light;
+  }
+  /* ===== Base ===== */
   *{box-sizing:border-box;}
-  body{margin:0;min-height:100vh;background:#EDF1EB;color:#13241A;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;}
-  main{width:100%;max-width:380px;text-align:center;}
-  img{width:104px;height:104px;border-radius:24px;}
-  h1{font-size:26px;line-height:1.2;margin:16px 0 20px;}
-  .open{display:block;background:#145c47;color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:15px;}
-  .how{background:#fff;border:1px solid #D3DCD1;border-radius:12px;padding:14px 16px;margin-top:20px;text-align:left;font-size:15px;}
-  .how p{margin:6px 0 0;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;}
+  h1,h2,h3,h4{font-family:var(--display);letter-spacing:.01em;text-wrap:balance;margin:0;}
+  button,input,select,textarea{font:inherit;color:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:2px solid var(--leaf);outline-offset:2px;}
+  input{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px 10px;font-size:15px;min-width:0;width:100%;}
+  table{font-variant-numeric:tabular-nums;}
+
+  /* ===== App bar ===== */
+  .topbar{background:var(--leaf);color:var(--leaf-ink);height:64px;padding:0 20px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:6;}
+  .topbar .brand{font-family:var(--display);font-weight:700;font-size:26px;line-height:1;white-space:nowrap;}
+  .topbar .crumb{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:44px;cursor:pointer;user-select:none;white-space:nowrap;opacity:.9;}
+  .topbar .crumb:hover{opacity:1;}
+  .topbar .page-title{font-family:var(--display);font-weight:700;font-size:26px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .topbar .spacer{flex:1;}
+  .topbar .meta{font-size:12px;opacity:.85;white-space:nowrap;}
+  .topbar .checklist-btn{background:transparent;border:1px solid var(--leaf-ink);color:var(--leaf-ink);border-radius:8px;padding:8px 12px;min-height:44px;font-weight:600;font-size:14px;white-space:nowrap;}
+  .topbar .brand,.topbar .page-title{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .topbar .checklist-btn,.topbar .crumb{flex-shrink:0;}
+  @media (max-width:640px){
+    .topbar{padding:0 12px;gap:8px;}
+    .topbar .meta{display:none;}
+    .topbar .brand,.topbar .page-title{font-size:22px;}
+    .topbar .checklist-btn{padding:8px 10px;font-size:13px;}
+  }
+
+  /* ===== Home view ===== */
+  #view-home{padding:28px 20px 60px;max-width:1160px;margin:0 auto;}
+  #view-home h1{font-size:clamp(40px,7vw,68px);line-height:.95;font-weight:700;margin:0 0 18px 0;}
+  .qs-label,.section-label{font-family:var(--display);font-size:14px;letter-spacing:.1em;color:var(--muted);font-weight:700;text-transform:uppercase;margin:0 0 8px 2px;}
+  .quick-search{margin-bottom:28px;}
+  .quick-search input{padding:12px 14px;min-height:48px;border-radius:10px;font-size:16px;}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px;}
+  @media (max-width:900px){.tiles{grid-template-columns:repeat(2,1fr);}}
+  .tile{border-radius:12px;padding:14px;cursor:pointer;border:1px solid var(--line);min-height:108px;display:flex;flex-direction:column;justify-content:space-between;background:var(--surface);}
+  .tile:hover{border-color:var(--leaf);}
+  .tile .tile-icon{width:30px;height:30px;border-radius:8px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:15px;margin-bottom:10px;font-weight:700;}
+  .tile .tile-title{font-family:var(--display);font-weight:700;font-size:22px;line-height:1.05;}
+  .tile .tile-count{font-size:13px;font-weight:600;margin-top:4px;}
+  .tile.red{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-bg);}
+  .tile.sage{background:var(--good-bg);color:var(--good);border-color:var(--good-bg);}
+  .tile.white{background:var(--surface);color:var(--ink);}
+  .tile.tan{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bg);}
+
+  /* ===== List view ===== */
+  #view-list{display:none;}
+  .list-toolbar{background:var(--surface);border-bottom:1px solid var(--line);padding:12px 20px;}
+  @media (min-width:900px){.list-toolbar{position:sticky;top:64px;z-index:5;}}
+  .list-toolbar .row1{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  .list-toolbar .row2{display:none;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;}
+  .search-box{flex:1;min-width:200px;}
+  .search-box input{min-height:44px;}
+  .pill-filters{display:flex;flex-wrap:wrap;gap:6px;}
+  .pill-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;min-height:40px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;}
+  .pill-btn .n{background:var(--surface-2);color:var(--muted);border-radius:999px;padding:0 7px;font-size:12px;font-weight:700;}
+  .pill-btn.active{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink);}
+  .pill-btn.active .n{background:transparent;color:var(--leaf-ink);border:1px solid var(--leaf-ink);}
+  .checklist-btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .refresh-link{border:none;background:none;color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline;min-height:44px;}
+  .toggle-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;min-height:40px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  .toggle-btn.on{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink);}
+  .download-btn{border:1px solid var(--leaf);background:var(--leaf);color:var(--leaf-ink);padding:8px 16px;min-height:44px;border-radius:8px;font-size:14px;cursor:pointer;font-weight:600;}
+  .incoming-note{font-size:13px;color:var(--muted);font-weight:700;}
+  .view-banner{display:none;text-align:center;font-family:var(--display);font-size:clamp(34px,7vw,62px);line-height:1;font-weight:700;color:var(--leaf);margin:18px 0 6px;}
+
+  main{padding:16px 20px 70px;max-width:1400px;margin:0 auto;}
+  #status-line{font-size:13px;color:var(--muted);margin-bottom:12px;}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  @media (max-width:1100px){.grid{grid-template-columns:repeat(3,1fr);}}
+  @media (max-width:820px){.grid{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:520px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;}
+  .card .thumb{width:100%;height:230px;object-fit:cover;object-position:center top;border-radius:8px;background:var(--surface-2);display:block;}
+  .card .top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;}
+  .card .code{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.04em;background:var(--surface-2);color:var(--muted);padding:1px 8px;border-radius:5px;display:inline-block;font-variant-numeric:tabular-nums;}
+  .card .name{font-size:15px;font-weight:600;margin-top:2px;}
+  .badges{display:flex;flex-wrap:wrap;gap:5px;}
+  .pill{font-size:11px;padding:1px 8px;border-radius:999px;font-weight:700;white-space:nowrap;}
+  .pill.ctg{background:var(--of-bg);color:var(--of);}
+  .pill.ok{background:var(--good-bg);color:var(--good);}
+  .pill.missing{background:var(--bad-bg);color:var(--bad);}
+  .pill.qty0{background:var(--warn-bg);color:var(--warn);}
+  .pill.incoming{background:var(--warn-bg);color:var(--warn);}
+  .flag-btn{margin-top:2px;padding:8px 12px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px;cursor:pointer;font-weight:600;}
+  .flag-btn.flagged{background:var(--good-bg);color:var(--good);border-color:var(--good);}
+  .flag-btn:disabled{opacity:.6;cursor:default;}
+  .empty{color:var(--muted);font-size:14px;padding:40px 0;text-align:center;}
+  .loading{padding:50px;text-align:center;color:var(--muted);font-size:14px;}
+
+  /* ===== Modals (checklist + order) ===== */
+  .overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--frame) 55%,transparent);display:none;align-items:flex-start;justify-content:center;z-index:30;}
+  .overlay.open{display:flex;}
+  .sheet{background:var(--surface);color:var(--ink);border:1px solid var(--line);width:min(760px,92vw);margin-top:40px;border-radius:12px;max-height:84vh;overflow:auto;padding:18px 20px;}
+  .sheet h2{margin:0 0 14px 0;font-size:30px;line-height:1;font-weight:700;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);}
+  th{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;}
+  .done-list{margin-top:14px;}
+  .done-list summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:14px;font-weight:600;list-style:none;}
+  .done-list summary::-webkit-details-marker{display:none;}
+  @media (max-width:520px){.sheet{padding:16px 12px;}.sheet th,.sheet td{padding:8px 4px;}.sheet .row-remove{padding:6px 8px;}}
+  td.code-cell{font-family:var(--display);font-weight:700;letter-spacing:.04em;}
+  .close-btn{float:right;border:1px solid var(--line);background:var(--surface);border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;color:var(--muted);padding:8px 12px;min-height:44px;}
+  .row-remove{border:1px solid var(--line);background:var(--surface);border-radius:8px;font-size:13px;font-weight:600;padding:6px 12px;min-height:36px;cursor:pointer;}
+  .status-pill{font-size:11px;padding:1px 8px;border-radius:999px;font-weight:700;}
+  .status-pill.needs{background:var(--warn-bg);color:var(--warn);}
+  .status-pill.done{background:var(--good-bg);color:var(--good);}
+  .order-body{display:flex;flex-direction:column;gap:14px;margin-top:6px;}
+  .order-field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600;}
+  .order-field input{font-weight:400;color:var(--ink);min-height:44px;}
+  .order-count{font-size:13px;color:var(--muted);}
+
+  /* ===== Photo capture ===== */
+  .photo-btn{margin-top:2px;padding:10px 12px;min-height:48px;border-radius:8px;border:1px solid var(--leaf);background:var(--leaf);color:var(--leaf-ink);font-size:15px;cursor:pointer;font-weight:600;}
+  .photo-sheet{width:min(520px,94vw);margin-top:20px;}
+  .photo-item{font-size:14px;color:var(--muted);margin-bottom:12px;}
+  .photo-status{font-size:14px;margin:10px 0;min-height:20px;}
+  .photo-status.error{color:var(--bad);font-weight:600;}
+  .photo-status.ok{color:var(--good);font-weight:600;}
+  .photo-preview{display:none;width:100%;max-width:420px;aspect-ratio:1/1;border:1px solid var(--line);border-radius:12px;margin:0 auto 10px;background:var(--surface);}
+  .photo-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;}
+  .photo-actions button{padding:12px 18px;min-height:48px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);}
+  .photo-actions button.primary{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink);}
+  .photo-actions button:disabled{opacity:.5;cursor:default;}
+  .photo-steps{display:flex;gap:8px;margin:8px 0 10px;}
+  .photo-step{flex:1;min-height:48px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;}
+  .photo-step.active{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink);}
+  .photo-step:disabled{opacity:.5;cursor:default;}
+  .photo-hint{font-size:14px;color:var(--muted);margin-bottom:10px;}
+  .photo-warning{background:var(--warn-bg);color:var(--warn);font-size:13px;font-weight:700;padding:8px 10px;border-radius:8px;margin-bottom:10px;display:none;}
+  /* ===== Feedback: tap the thing, the app takes the screenshot ===== */
+  .topbar .fb-open{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;min-width:44px;}
+  .fb-open svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  @media (max-width:640px){.topbar .fb-open span{display:none;}}
+  .sheet .fb-open{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:12px auto 0;padding:8px 14px;border:none;background:none;color:var(--muted);font-size:14px;font-weight:600;}
+  .pickbar{position:fixed;top:0;left:0;right:0;z-index:90;background:var(--frame);color:#fff;padding:env(safe-area-inset-top,0px) 14px 0;min-height:calc(64px + env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:center;}
+  .pickbar b{flex:1;font-size:15px;line-height:1.2;}
+  .pickbar button{min-height:44px;flex:none;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:none;color:#fff;font-weight:600;font-size:14px;}
+  .pickbar .all{background:#fff;border-color:#fff;color:var(--frame);}
+  .pickbox{position:fixed;z-index:89;pointer-events:none;border:3px solid #d9730d;background:rgba(217,115,13,.15);border-radius:10px;}
+  .pickbox[hidden]{display:none;}
+  .picking,.picking *{cursor:pointer !important;}
+  #fb-overlay{z-index:80;}
+  #fb-overlay .sheet{width:min(480px,94vw);margin-top:calc(20px + env(safe-area-inset-top,0px));margin-bottom:env(safe-area-inset-bottom,0px);}
+  .fb-about{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);clear:both;}
+  .fb-about b{flex:1 1 180px;min-width:0;font-size:14px;line-height:1.3;overflow-wrap:anywhere;}
+  .fb-about button,.fb-add{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:14px;font-weight:600;}
+  .fb-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;}
+  .fb-kinds button{min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:15px;font-weight:600;}
+  .fb-kinds button[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink);}
+  .fb-text,.fb-name{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:10px 12px;font-size:16px;line-height:1.35;}
+  .fb-text{resize:vertical;min-height:92px;}
+  .fb-label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:12px 0 4px;}
+  .fb-info{font-size:13px;color:var(--muted);margin:10px 0 0;}
+  .fb-th{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
+  .fb-ph{position:relative;width:84px;height:84px;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .fb-ph img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;}
+  .fb-ph button{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;padding:4px 4px 12px 12px;}
+  .fb-ph button span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:13px;}
+  .fb-err{color:var(--bad);font-size:14px;font-weight:600;margin:10px 0 0;min-height:20px;}
+  .fb-send{display:block;width:100%;min-height:48px;margin-top:8px;border:1px solid var(--leaf);border-radius:8px;background:var(--leaf);color:var(--leaf-ink);font-size:15px;font-weight:600;}
+  .fb-send:disabled{opacity:.5;}
+  /* ===== Phone list view: compact, scrolls away (must stay last) ===== */
+  @media (max-width:640px){
+    .list-toolbar{padding:10px 12px;}
+    .list-toolbar .row1{gap:8px;}
+    .search-box{flex:1 1 100%;}
+    .pill-filters{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;}
+    .pill-filters::-webkit-scrollbar{display:none;}
+    .pill-btn{flex-shrink:0;white-space:nowrap;}
+    .refresh-link{min-height:32px;padding:0;}
+    .list-toolbar .row2{margin-top:6px;}
+    .toggle-btn{white-space:normal;text-align:left;}
+    main{padding:12px 12px 70px;}
+    .topbar .page-title{font-size:20px;}
+  }
+
+  /* ===== Sign-in (GitHub version only) ===== */
+  .signin{position:fixed;inset:0;z-index:100;display:none;place-items:center;background:var(--bg);padding:16px;overflow:auto;}
+  .signin.open{display:grid;}
+  .signin .box{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:26px 22px;display:grid;gap:14px;justify-items:center;text-align:center;}
+  .signin img{width:88px;height:88px;border-radius:20px;}
+  .signin h2{font-size:30px;line-height:1;font-weight:700;}
+  .signin p{margin:0;color:var(--muted);font-size:14px;}
+  .signin .err{color:var(--bad);font-weight:600;overflow-wrap:anywhere;}
+  .signin .err:empty{display:none;}
+  #google-button{min-height:44px;}
+  .who{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:13px;color:var(--muted);}
+  .who button{border:none;background:none;color:var(--muted);font-size:13px;text-decoration:underline;min-height:44px;padding:0 6px;}
 </style>
 </head>
 <body>
-<main>
-  <img src="apple-touch-icon.png?v=1" alt="">
-  <h1>Webshop Photos</h1>
-  <a class="open" id="open" href="https://script.google.com/macros/s/AKfycbxJ9EkUDrQ5QZI6N84iA2xmo92y6ePazCiSXWRZzRY8EUVgIIS9nhqyCud5rgg8dL2NlA/exec">Open the app</a>
-  <div class="how">
-    <strong>Put it on your home screen (once)</strong>
-    <p><b>iPhone (Safari):</b> tap Share, then "Add to Home Screen".</p>
-    <p><b>Android (Chrome):</b> tap the ⋮ menu, then "Add to Home screen".</p>
+<div class="topbar" id="topbar">
+  <div class="crumb" id="home-crumb" style="display:none;">&larr; Home</div>
+  <div class="brand" id="brand-title">Webshop Image Audit</div>
+  <div class="page-title" id="page-title" style="display:none;"></div>
+  <div class="spacer"></div>
+  <button class="checklist-btn" id="open-checklist">Photo checklist (<span id="checklist-count">0</span>)</button>
+  <button class="checklist-btn fb-open" aria-label="Feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button>
+  <div class="meta" id="generated-line">Loading…</div>
+</div>
+
+<div id="view-home">
+  <h1 id="home-greeting">Items needing photos</h1>
+  <div class="qs-label">Quick search</div>
+  <div class="quick-search"><input type="text" id="home-search" placeholder="Search by item code or name…"></div>
+
+  <div class="section-label">Or pick a view</div>
+  <div class="tiles" id="main-tiles"></div>
+
+  <div class="section-label">At a glance</div>
+  <div class="tiles" id="glance-tiles"></div>
+  <div class="who"><span id="who-name"></span><button id="sign-out">Sign out</button></div>
+</div>
+
+<div id="view-list">
+  <div class="list-toolbar">
+    <div class="row1">
+      <div class="search-box"><input type="text" id="search" placeholder="Search code or name…"></div>
+      <div class="pill-filters" id="pill-filters"></div>
+      <button class="refresh-link" id="refresh">Refresh live data</button>
+    </div>
+    <div class="row2" id="view-extras"></div>
   </div>
-</main>
+  <main>
+    <div id="view-banner" class="view-banner"></div>
+    <div id="status-line"></div>
+    <div id="content" class="loading">Loading…</div>
+  </main>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <button class="close-btn" id="close-checklist">Close ✕</button>
+    <h2>Photo checklist</h2>
+    <div id="checklist-body"></div>
+    <button class="fb-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>
+  </div>
+</div>
+
+<div class="overlay" id="order-overlay">
+  <div class="sheet" style="width:min(420px,92vw);">
+    <button class="close-btn" id="close-order">Close ✕</button>
+    <h2 id="order-title">Download order</h2>
+    <div class="order-body">
+      <label class="order-field">Created by (full name)
+        <input type="text" id="order-created-by" placeholder="Your full name">
+      </label>
+      <label class="order-field">Item notes
+        <input type="text" id="order-item-notes" placeholder="Optional note for this order">
+      </label>
+      <div class="order-count" id="order-item-count"></div>
+      <button class="download-btn" id="order-confirm">Download CSV</button>
+    </div>
+    <button class="fb-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>
+  </div>
+</div>
+
+<div class="overlay" id="photo-overlay">
+  <div class="sheet photo-sheet">
+    <button class="close-btn" id="photo-close">Close ✕</button>
+    <h2>Add photos</h2>
+    <div class="photo-steps">
+      <button class="photo-step active" id="photo-step-1">1 · Whole plant</button>
+      <button class="photo-step" id="photo-step-2">2 · Close-up of leaves</button>
+    </div>
+    <div class="photo-hint" id="photo-hint"></div>
+    <div class="photo-item" id="photo-item"></div>
+    <div class="photo-warning" id="photo-warning"></div>
+    <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;">
+    <img class="photo-preview" id="photo-preview" alt="Preview of the finished photo">
+    <div class="photo-status" id="photo-status"></div>
+    <div class="photo-actions">
+      <button class="primary" id="photo-take">Take photo</button>
+      <button class="primary" id="photo-enhance" style="display:none;">Brightness boost: On</button>
+      <button class="primary" id="photo-accept" style="display:none;">Accept &amp; save</button>
+    </div>
+    <button class="fb-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>
+  </div>
+</div>
+
+<div class="overlay" id="fb-overlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fb-title">
+    <button class="close-btn" id="fb-close">Close ✕</button>
+    <h2 id="fb-title">Feedback</h2>
+    <div id="fb-form">
+      <div class="fb-about"><b id="fb-where"></b><button id="fb-again">Pick something else</button></div>
+      <div class="fb-kinds" id="fb-kinds" role="group" aria-label="What is it?">
+        <button data-kind="Problem" aria-pressed="false">Problem</button>
+        <button data-kind="Idea" aria-pressed="false">Idea</button>
+        <button data-kind="Confusing" aria-pressed="false">Confusing</button>
+      </div>
+      <textarea class="fb-text" id="fb-text" maxlength="500" aria-label="Your feedback"></textarea>
+      <label class="fb-label" for="fb-name">Your name</label>
+      <input class="fb-name" id="fb-name" type="text" maxlength="40" autocomplete="name">
+      <p class="fb-info" id="fb-info"></p>
+      <div class="fb-th" id="fb-photos"></div>
+      <input type="file" id="fb-file" accept="image/*" multiple style="display:none;">
+      <button class="fb-add" id="fb-add">Add photo</button>
+      <p class="fb-err" id="fb-err" role="alert"></p>
+      <button class="fb-send" id="fb-send">Send</button>
+    </div>
+    <div id="fb-thanks" style="display:none;"></div>
+  </div>
+</div>
+
+<div class="signin" id="signin">
+  <div class="box">
+    <img src="apple-touch-icon.png?v=1" alt="">
+    <h2>Webshop Image Audit</h2>
+    <p id="signin-text">Sign in with your Google account.</p>
+    <p class="err" id="signin-error" role="alert"></p>
+    <div id="google-button"></div>
+  </div>
+</div>
+
+<script>
+  // ---------- Sign-in and server calls (GitHub version only) ----------
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxJ9EkUDrQ5QZI6N84iA2xmo92y6ePazCiSXWRZzRY8EUVgIIS9nhqyCud5rgg8dL2NlA/exec';
+  const CLIENT_ID = '796335216653-im30hq9jmqe028l7fsjapeqnu5ptrqt6.apps.googleusercontent.com';
+  let session = null; // { token, email, name }
+  try { session = JSON.parse(localStorage.getItem('wia-session')); } catch (err) {}
+
+  async function post(body){
+    let res;
+    try {
+      res = await fetch(API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    } catch (err) { throw new Error('No connection. Please try again.'); }
+    let answer;
+    try { answer = await res.json(); } catch (err) { throw new Error('The server did not answer. Please try again.'); }
+    if (!answer.ok){
+      if (answer.error === 'auth'){ endSession('Please sign in again.'); throw new Error('Please sign in again.'); }
+      throw new Error(answer.error || 'Something went wrong.');
+    }
+    return answer;
+  }
+
+  // Same way of calling as google.script.run in the Apps Script version.
+  const SERVER = {
+    get run(){
+      const chain = function(onOk, onFail){
+        return new Proxy({}, { get: function(target, name){
+          if (name === 'withSuccessHandler') return function(f){ return chain(f, onFail); };
+          if (name === 'withFailureHandler') return function(f){ return chain(onOk, f); };
+          return function(){
+            post({ action:'run', token: session && session.token, fn: name, args: Array.from(arguments) })
+              .then(function(a){ if (onOk) onOk(a.result); }, function(err){ if (onFail) onFail(err); else console.error(err); });
+          };
+        } });
+      };
+      return chain(null, null);
+    }
+  };
+
+  function saveSession(s){
+    session = s;
+    try { if (s) localStorage.setItem('wia-session', JSON.stringify(s)); else localStorage.removeItem('wia-session'); } catch (err) {}
+  }
+
+  function showSignin(message){
+    document.getElementById('signin-error').textContent = message || '';
+    document.getElementById('signin').classList.add('open');
+    drawGoogleButton();
+  }
+
+  // Screens stay as they are behind the sign-in card, so nothing typed or photographed is lost.
+  function endSession(message){
+    saveSession(null);
+    showSignin(message);
+  }
+
+  let googleReady = false;
+  function drawGoogleButton(){
+    if (!window.google || !google.accounts || !document.getElementById('signin').classList.contains('open')) return;
+    if (!googleReady){
+      google.accounts.id.initialize({ client_id: CLIENT_ID, auto_select: false, callback: onGoogle });
+      googleReady = true;
+    }
+    const box = document.getElementById('google-button');
+    box.textContent = '';
+    google.accounts.id.renderButton(box, { theme:'outline', size:'large', width:280, text:'signin_with', locale:'en' });
+  }
+  function googleFailed(){
+    if (!session) document.getElementById('signin-error').textContent = 'Google sign-in could not load. Check the connection and open the page again.';
+  }
+
+  async function onGoogle(r){
+    const text = document.getElementById('signin-text');
+    document.getElementById('signin-error').textContent = '';
+    text.textContent = 'Signing in…';
+    document.getElementById('google-button').style.display = 'none';
+    try {
+      const a = await post({ action:'login', idToken: r.credential });
+      saveSession({ token: a.token, email: a.email, name: a.name });
+      document.getElementById('signin').classList.remove('open');
+      showWho();
+      if (!allItems.length) loadData();
+    } catch (err) {
+      document.getElementById('signin-error').textContent = err.message;
+    }
+    text.textContent = 'Sign in with your Google account.';
+    document.getElementById('google-button').style.display = '';
+  }
+
+  // The name comes from the access list, so the feedback form does not have to ask for it.
+  function showWho(){
+    document.getElementById('who-name').textContent = 'Signed in as ' + (session.name ? session.name + ' (' + session.email + ')' : session.email);
+    const input = document.getElementById('fb-name'), label = document.querySelector('label[for="fb-name"]');
+    input.value = session.name || '';
+    input.style.display = label.style.display = session.name ? 'none' : '';
+  }
+
+  function startApp(){
+    document.getElementById('sign-out').addEventListener('click', function(){
+      allItems = [];
+      endSession('');
+      goHome();
+    });
+    if (session && session.token){ showWho(); loadData(); }
+    else showSignin('');
+  }
+
+
+  let allItems = [];
+  let currentFilter = 'all';
+  let searchTerm = '';
+  let ctgToggleOn = false;
+  let thresholds = { ctg: 6, fl: 8, ca: 8 };
+  let pendingOrderFlagType = null;
+  let pendingOrderData = null;
+
+  const FILTER_DEFS = [
+    { key:'all', label:'All items', tile:'sage', icon:'&#9776;' },
+    { key:'noimage-ctg', label:'No image · CTG', tile:'red', icon:'&#9888;' },
+    { key:'noimage', label:'No image', tile:'red', icon:'&#9675;' },
+    { key:'noimage-available', label:'No image · available', tile:'white', icon:'&#9733;' },
+    { key:'noimage-fl', label:'No image · FL', tile:'tan', icon:'FL' },
+    { key:'noimage-ca', label:'No image · CA', tile:'tan', icon:'CA' }
+  ];
+
+  // "At a glance" tiles that open a list.
+  const GLANCE_LABELS = {
+    'plant-missing': 'Missing plant-level image',
+    'item-missing': 'Missing item-level image',
+    'ctg-all': 'Total CTG items in catalog'
+  };
+
+  function fmtQty(n){ return n === null || n === undefined ? '' : n; }
+
+  function sourceViewForFilter(filter){
+    if (filter === 'noimage-ctg') return 'ctg';
+    if (filter === 'noimage-fl') return 'fl';
+    if (filter === 'noimage-ca') return 'ca';
+    return '';
+  }
+
+  function matchesFilter(item, filter){
+    switch(filter){
+      case 'all': return true;
+      case 'noimage-ctg':
+        if (!(item.noImage && item.ctg)) return false;
+        if (!ctgToggleOn) return true;
+        return item.qtyAvailable > 0 || (item.ctIncomingDays != null && item.ctIncomingDays < thresholds.ctg);
+      case 'plant-missing': return !item.hasPlantImage;
+      case 'item-missing': return !item.hasItemImage;
+      case 'ctg-all': return item.ctg;
+      case 'noimage': return item.noImage;
+      case 'noimage-available': return item.noImage && item.qtyAvailable > 0;
+      case 'noimage-fl': return item.noImage && item.flIncomingDays != null && item.flIncomingDays < thresholds.fl;
+      case 'noimage-ca': return item.noImage && item.caIncomingDays != null && item.caIncomingDays < thresholds.ca;
+      default: return true;
+    }
+  }
+
+  function matchesSearch(item, term){
+    if (!term) return true;
+    const t = term.toLowerCase();
+    return item.code.toLowerCase().indexOf(t) !== -1 ||
+           String(item.name || '').toLowerCase().indexOf(t) !== -1;
+  }
+
+  function computeCounts(){
+    const c = { all: allItems.length, 'noimage-ctg':0, noimage:0, 'noimage-available':0,
+                'noimage-fl':0, 'noimage-ca':0,
+                plantMissing:0, itemMissing:0, ctgTotal:0, flagged:0 };
+    allItems.forEach(function(i){
+      if (i.noImage && i.ctg) c['noimage-ctg']++;
+      if (i.noImage) c.noimage++;
+      if (i.noImage && i.qtyAvailable > 0) c['noimage-available']++;
+      if (i.noImage && i.flIncomingDays != null && i.flIncomingDays < thresholds.fl) c['noimage-fl']++;
+      if (i.noImage && i.caIncomingDays != null && i.caIncomingDays < thresholds.ca) c['noimage-ca']++;
+      if (!i.hasPlantImage) c.plantMissing++;
+      if (!i.hasItemImage) c.itemMissing++;
+      if (i.ctg) c.ctgTotal++;
+      if (i.isFlagged) c.flagged++;
+    });
+    return c;
+  }
+
+  function renderTiles(){
+    const c = computeCounts();
+    document.getElementById('main-tiles').innerHTML = FILTER_DEFS.map(function(f){
+      return '<div class="tile ' + f.tile + '" data-filter="' + f.key + '">' +
+        '<div class="tile-icon">' + f.icon + '</div>' +
+        '<div><div class="tile-title">' + f.label + '</div>' +
+        '<div class="tile-count">' + c[f.key] + ' item' + (c[f.key]===1?'':'s') + '</div></div>' +
+      '</div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#main-tiles .tile'), function(t){
+      t.addEventListener('click', function(){ goToList(t.getAttribute('data-filter')); });
+    });
+
+    const glance = [
+      { key:'plant-missing', label:GLANCE_LABELS['plant-missing'], count:c.plantMissing },
+      { key:'item-missing', label:GLANCE_LABELS['item-missing'], count:c.itemMissing },
+      { key:'ctg-all', label:GLANCE_LABELS['ctg-all'], count:c.ctgTotal },
+      { key:'checklist', label:'On photo checklist now', count:c.flagged }
+    ];
+    document.getElementById('glance-tiles').innerHTML = glance.map(function(g){
+      return '<div class="tile tan" data-key="' + g.key + '"><div><div class="tile-title">' + g.label + '</div>' +
+        '<div class="tile-count">' + g.count + ' records</div></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#glance-tiles .tile'), function(t){
+      t.addEventListener('click', function(){
+        const key = t.getAttribute('data-key');
+        if (key === 'checklist') document.getElementById('open-checklist').click();
+        else goToList(key);
+      });
+    });
+  }
+
+  function goToList(filterKey){
+    currentFilter = filterKey;
+    ctgToggleOn = false;
+    document.getElementById('view-home').style.display = 'none';
+    document.getElementById('view-list').style.display = 'block';
+    document.getElementById('home-crumb').style.display = 'flex';
+    document.getElementById('page-title').style.display = 'block';
+    document.getElementById('brand-title').style.display = 'none';
+    const def = FILTER_DEFS.find(function(f){ return f.key === filterKey; });
+    document.getElementById('page-title').textContent = def ? def.label : (GLANCE_LABELS[filterKey] || 'Items');
+    renderPillFilters();
+    render();
+  }
+
+  function goHome(){
+    document.getElementById('view-home').style.display = 'block';
+    document.getElementById('view-list').style.display = 'none';
+    document.getElementById('home-crumb').style.display = 'none';
+    document.getElementById('page-title').style.display = 'none';
+    document.getElementById('brand-title').style.display = 'block';
+    renderTiles();
+  }
+
+  function renderPillFilters(){
+    const c = computeCounts();
+    document.getElementById('pill-filters').innerHTML = FILTER_DEFS.map(function(f){
+      return '<button class="pill-btn ' + (f.key===currentFilter?'active':'') + '" data-filter="' + f.key + '">' +
+        f.label + ' <span class="n">' + c[f.key] + '</span></button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#pill-filters .pill-btn'), function(btn){
+      btn.addEventListener('click', function(){
+        currentFilter = btn.getAttribute('data-filter');
+        ctgToggleOn = false;
+        document.getElementById('page-title').textContent =
+          (FILTER_DEFS.find(function(f){return f.key===currentFilter;})||{}).label || 'Items';
+        Array.prototype.forEach.call(document.querySelectorAll('#pill-filters .pill-btn'), function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        render();
+      });
+    });
+  }
+
+  function renderViewExtras(){
+    const box = document.getElementById('view-extras');
+    const banner = document.getElementById('view-banner');
+    if (currentFilter === 'noimage-ctg'){
+      banner.style.display = 'none';
+      banner.textContent = '';
+      box.style.display = 'flex';
+      box.innerHTML =
+        '<button class="toggle-btn ' + (ctgToggleOn?'on':'') + '" id="ctg-toggle">' +
+          (ctgToggleOn ? '&#10003; ' : '') + 'Available, or CT Greenhouses incoming (&lt;' + thresholds.ctg + ' days)' +
+        '</button>' +
+        '<button class="download-btn" id="download-order" data-flag="ctg">Download order</button>';
+      document.getElementById('ctg-toggle').addEventListener('click', function(){
+        ctgToggleOn = !ctgToggleOn;
+        render();
+      });
+      document.getElementById('download-order').addEventListener('click', function(){ openOrderModal('ctg'); });
+    } else if (currentFilter === 'noimage-fl' || currentFilter === 'noimage-ca'){
+      const isFl = currentFilter === 'noimage-fl';
+      const dayKey = isFl ? 'flIncomingDays' : 'caIncomingDays';
+      const arrKey = isFl ? 'flArrival' : 'caArrival';
+      const thresh = isFl ? thresholds.fl : thresholds.ca;
+      const qualifying = allItems.filter(function(i){ return i.noImage && i[dayKey] != null && i[dayKey] < thresh; });
+      let nearest = null;
+      qualifying.forEach(function(i){
+        if (nearest === null || i[dayKey] < nearest.days) nearest = { days: i[dayKey], label: i[arrKey] };
+      });
+      const label = (isFl ? 'FL' : 'CA') + ' incoming on: ' + (nearest ? nearest.label : '—');
+      banner.style.display = 'block';
+      banner.textContent = label;
+      box.style.display = 'flex';
+      box.innerHTML =
+        '<button class="download-btn" id="download-order" data-flag="' + (isFl?'fl':'ca') + '">Download order</button>';
+      document.getElementById('download-order').addEventListener('click', function(){ openOrderModal(isFl?'fl':'ca'); });
+    } else {
+      banner.style.display = 'none';
+      banner.textContent = '';
+      box.style.display = 'none';
+      box.innerHTML = '';
+    }
+  }
+
+  function render(){
+    renderViewExtras();
+    const list = allItems.filter(function(i){ return matchesFilter(i, currentFilter) && matchesSearch(i, searchTerm); });
+    const content = document.getElementById('content');
+    content.className = '';
+    document.getElementById('status-line').textContent = list.length + ' item' + (list.length===1?'':'s') + ' shown';
+    if (!list.length){
+      content.innerHTML = '<div class="empty">No items match this view.</div>';
+      return;
+    }
+    const source = sourceViewForFilter(currentFilter);
+    const cards = list.map(function(i){
+      const badges = [];
+      if (i.ctg) badges.push('<span class="pill ctg">CTG</span>');
+      badges.push('<span class="pill ' + (i.hasPlantImage ? 'ok' : 'missing') + '">Plant: ' + (i.hasPlantImage ? 'Yes' : 'No') + '</span>');
+      badges.push('<span class="pill ' + (i.hasItemImage ? 'ok' : 'missing') + '">Item: ' + (i.hasItemImage ? 'Yes' : 'No') + '</span>');
+      if (i.qtyAvailable <= 0) badges.push('<span class="pill qty0">0 available</span>');
+      if (source === 'ctg'){
+        if (i.ctIncomingDays != null) badges.push('<span class="pill incoming">CT Greenhouses in ' + i.ctIncomingDays + 'd' + (i.ctArrival ? ' (' + i.ctArrival + ')' : '') + '</span>');
+      } else if (source === 'fl'){
+        if (i.flIncomingDays != null) badges.push('<span class="pill incoming">FL in ' + i.flIncomingDays + 'd (' + i.flArrival + ')</span>');
+      } else if (source === 'ca'){
+        if (i.caIncomingDays != null) badges.push('<span class="pill incoming">CA in ' + i.caIncomingDays + 'd (' + i.caArrival + ')</span>');
+      } else {
+        if (i.flIncomingDays != null) badges.push('<span class="pill incoming">FL in ' + i.flIncomingDays + 'd (' + i.flArrival + ')</span>');
+        if (i.caIncomingDays != null) badges.push('<span class="pill incoming">CA in ' + i.caIncomingDays + 'd (' + i.caArrival + ')</span>');
+      }
+
+      const flagBtn = '<button class="flag-btn ' + (i.isFlagged ? 'flagged' : '') + '" data-code="' + i.code + '" data-action="' + (i.isFlagged ? 'unflag' : 'flag') + '" data-source="' + source + '">' +
+            (i.isFlagged ? 'On checklist ✓' : (i.noImage ? 'Add to photo checklist' : 'Request new photo')) +
+          '</button>';
+
+      const photoBtn = '<button class="photo-btn" data-code="' + i.code + '">Add photo</button>';
+
+      const thumb = i.imageUrl
+        ? '<img class="thumb" src="' + i.imageUrl + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+        : '';
+
+      return '<div class="card">' +
+        thumb +
+        '<div class="top-row"><span class="code">' + i.code + '</span></div>' +
+        '<div class="name">' + (i.name || '') + '</div>' +
+        '<div class="badges">' + badges.join('') + '</div>' +
+        photoBtn +
+        flagBtn +
+      '</div>';
+    }).join('');
+    content.innerHTML = '<div class="grid">' + cards + '</div>';
+
+    Array.prototype.forEach.call(content.querySelectorAll('.flag-btn'), function(btn){
+      btn.addEventListener('click', onFlagClick);
+    });
+    Array.prototype.forEach.call(content.querySelectorAll('.photo-btn'), function(btn){
+      btn.addEventListener('click', function(){ openPhoto(btn.getAttribute('data-code')); });
+    });
+  }
+
+  function onFlagClick(e){
+    const btn = e.currentTarget;
+    const code = btn.getAttribute('data-code');
+    const action = btn.getAttribute('data-action');
+    const source = btn.getAttribute('data-source') || '';
+    const item = allItems.find(function(i){ return i.code === code; });
+    btn.disabled = true;
+    if (action === 'flag'){
+      SERVER.run.withSuccessHandler(function(){
+        item.isFlagged = true;
+        afterFlagChange();
+      }).withFailureHandler(function(err){ alert('Could not flag item: ' + err.message); btn.disabled=false; }).flagItem(item, source);
+    } else {
+      SERVER.run.withSuccessHandler(function(){
+        item.isFlagged = false;
+        afterFlagChange();
+      }).withFailureHandler(function(err){ alert('Could not remove item: ' + err.message); btn.disabled=false; }).unflagItem(code);
+    }
+  }
+
+  function afterFlagChange(){
+    document.getElementById('checklist-count').textContent = allItems.filter(function(i){ return i.isFlagged; }).length;
+    renderPillFilters();
+    render();
+  }
+
+  function loadData(){
+    const listLoading = document.getElementById('content');
+    if (listLoading) listLoading.innerHTML = '<div class="loading">Loading live data from the sheet…</div>';
+    SERVER.run.withSuccessHandler(function(data){
+      allItems = data.items;
+      if (data.thresholds) thresholds = data.thresholds;
+      document.getElementById('generated-line').textContent = 'Live as of ' + new Date(data.generatedAt).toLocaleString();
+      document.getElementById('checklist-count').textContent = allItems.filter(function(i){ return i.isFlagged; }).length;
+      renderTiles();
+      renderPillFilters();
+      render();
+    }).withFailureHandler(function(err){
+      document.getElementById('content').innerHTML = '<div class="empty">Could not load data: ' + err.message + '</div>';
+    }).getAuditData();
+  }
+
+  document.getElementById('home-crumb').addEventListener('click', goHome);
+  document.getElementById('search').addEventListener('input', function(e){ searchTerm = e.target.value; render(); });
+  document.getElementById('home-search').addEventListener('input', function(e){
+    searchTerm = e.target.value;
+    if (searchTerm) goToList('all'); else render();
+  });
+  document.getElementById('refresh').addEventListener('click', loadData);
+
+  document.getElementById('open-checklist').addEventListener('click', function(){
+    document.getElementById('overlay').classList.add('open');
+    loadChecklist();
+  });
+
+  function timeOnList(flaggedAt){
+    if (!flaggedAt) return '';
+    const hours = Math.max(0, Math.floor((Date.now() - flaggedAt) / 3600000));
+    const days = Math.floor(hours / 24);
+    const age = days >= 1 ? days + (days === 1 ? ' day' : ' days') : (hours >= 1 ? hours + (hours === 1 ? ' hour' : ' hours') : 'Less than 1 hour');
+    return age + '<br><small>since ' + new Date(flaggedAt).toLocaleString([], { dateStyle:'short', timeStyle:'short' }) + '</small>';
+  }
+
+  function loadChecklist(){
+    document.getElementById('checklist-body').innerHTML = '<div class="loading">Loading…</div>';
+    SERVER.run.withSuccessHandler(function(rows){
+      const open = rows.filter(function(r){ return r.status === 'Needs Photo'; });
+      const done = rows.filter(function(r){ return r.status !== 'Needs Photo'; });
+      const itemCells = function(r){
+        return '<td class="code-cell">' + r.code + '</td><td>' + r.name + '</td><td>' + r.size + '</td>';
+      };
+      const openHtml = open.length
+        ? '<table><thead><tr><th>Code</th><th>Name</th><th>Size</th><th>On list for</th><th></th></tr></thead><tbody>' +
+          open.map(function(r){
+            return '<tr>' + itemCells(r) + '<td>' + timeOnList(r.flaggedAt) + '</td>' +
+              '<td><button class="row-remove" data-code="' + r.code + '">Remove</button></td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<div class="empty">No photos needed right now.</div>';
+      const doneHtml = done.length
+        ? '<details class="done-list"><summary>Show done (' + done.length + ')</summary>' +
+          '<table><thead><tr><th>Code</th><th>Name</th><th>Size</th></tr></thead><tbody>' +
+          done.map(function(r){ return '<tr>' + itemCells(r) + '</tr>'; }).join('') + '</tbody></table></details>'
+        : '';
+      document.getElementById('checklist-body').innerHTML = openHtml + doneHtml;
+      Array.prototype.forEach.call(document.querySelectorAll('.row-remove'), function(btn){
+        btn.addEventListener('click', function(){
+          const code = btn.getAttribute('data-code');
+          SERVER.run.withSuccessHandler(function(){
+            const item = allItems.find(function(i){ return i.code === code; });
+            if (item) item.isFlagged = false;
+            afterFlagChange();
+            loadChecklist();
+          }).unflagItem(code);
+        });
+      });
+    }).withFailureHandler(function(err){
+      document.getElementById('checklist-body').innerHTML = '<div class="empty">Could not load the checklist: ' + err.message + '</div>';
+    }).getNeededList();
+  }
+
+  document.getElementById('close-checklist').addEventListener('click', function(){
+    document.getElementById('overlay').classList.remove('open');
+  });
+
+  // ---------- Order CSV download ----------
+
+  function openOrderModal(flagType){
+    pendingOrderFlagType = flagType;
+    pendingOrderData = null;
+    document.getElementById('order-title').textContent =
+      'Download order — ' + (flagType === 'ctg' ? 'CTG' : flagType === 'fl' ? 'FL' : 'CA');
+    document.getElementById('order-created-by').value = '';
+    document.getElementById('order-item-notes').value = '';
+    document.getElementById('order-item-count').textContent = 'Loading…';
+    document.getElementById('order-overlay').classList.add('open');
+    SERVER.run.withSuccessHandler(function(data){
+      pendingOrderData = data;
+      document.getElementById('order-item-count').textContent =
+        data.items.length + ' item' + (data.items.length===1?'':'s') + ' will be included.';
+    }).withFailureHandler(function(err){
+      document.getElementById('order-item-count').textContent = 'Could not load: ' + err.message;
+    }).getOrderCsvRows(flagType);
+  }
+
+  document.getElementById('close-order').addEventListener('click', function(){
+    document.getElementById('order-overlay').classList.remove('open');
+  });
+
+  document.getElementById('order-confirm').addEventListener('click', function(){
+    if (!pendingOrderData){
+      alert('Still loading the item list — please wait a moment and try again.');
+      return;
+    }
+    if (!pendingOrderData.items.length){
+      alert('No items are currently checked for this order.');
+      return;
+    }
+    const createdBy = document.getElementById('order-created-by').value.trim();
+    const itemNotes = document.getElementById('order-item-notes').value.trim();
+    if (!createdBy){
+      alert('Please enter your name (Created By) before downloading.');
+      return;
+    }
+    downloadOrderCsv(pendingOrderData, createdBy, itemNotes);
+    document.getElementById('order-overlay').classList.remove('open');
+  });
+
+  function csvField(v){
+    const s = String(v === null || v === undefined ? '' : v);
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function tomorrowLabel(){
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return (d.getMonth()+1) + '/' + d.getDate();
+  }
+
+  function downloadOrderCsv(data, createdBy, itemNotes){
+    const header = ['Delivery Type','Ship/Order Date','Item Code','Qty Ordered','Customer Account Code','Created By (Full Name)','Item Notes'];
+    const shipDate = tomorrowLabel();
+    const lines = [header.map(csvField).join(',')];
+    data.items.forEach(function(it){
+      lines.push([
+        data.deliveryType,
+        shipDate,
+        it.code,
+        1,
+        data.customerAccountCode,
+        createdBy,
+        itemNotes
+      ].map(csvField).join(','));
+    });
+    const csvText = lines.join('\r\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'order_' + pendingOrderFlagType + '_' + shipDate.replace('/','-') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // ---------- Photo capture: camera -> cutout -> white square JPEG -> Drive ----------
+
+  // Final image settings (change here only).
+  const PHOTO_SETTINGS = {
+    squarePx: 1080,        // final image is squarePx x squarePx
+    marginPct: 0.06,       // white margin around the plant, as share of the square (photo 1, whole plant only; photo 2 is a plain square crop)
+    maxKB: 300,            // target file size
+    startQuality: 0.92,    // JPEG quality to start from
+    minQuality: 0.70,      // never go below this quality
+    uploadMaxEdge: 2000,   // phone photo is shrunk to this before upload
+    enhance: true,         // auto brightness/contrast on the plant (can be switched off per photo)
+    targetMedian: 0.50,    // plant midtones are lifted towards this brightness (0-1)
+    maxGain: 1.8,          // never stretch the highlights by more than this factor
+    blackCap: 20           // shadows are never cut harder than this (0-255)
+  };
+
+  let photoItem = null;
+  let photoOriginalFileId = '';
+  let photoFinalBase64 = '';
+  let photoCutout = null;       // edited plant image from Photoroom
+  let photoEnhanceOn = true;    // brightness boost on/off for this photo
+  let photoBusy = false;
+  let photoStep = 1;            // 1 = whole plant (ERP photo 1, App off), 2 = close-up of leaves (ERP photo 2, App on)
+
+  const PHOTO_HINTS = {
+    1: 'Whole plant in its pot, centred, good light. In GrowFlo this is photo (1): App toggle OFF.',
+    2: 'Get close: leaves fill the frame, a few leaves sharp, plain light background (it is only cropped square, the background is not removed). The ops team uses this one to pull. In GrowFlo this is photo (2): App toggle ON.'
+  };
+
+  function photoSetStep(n){
+    photoStep = n;
+    document.getElementById('photo-step-1').classList.toggle('active', n === 1);
+    document.getElementById('photo-step-2').classList.toggle('active', n === 2);
+    document.getElementById('photo-hint').textContent = PHOTO_HINTS[n];
+  }
+
+  function photoSetStatus(text, kind){
+    const el = document.getElementById('photo-status');
+    el.textContent = text || '';
+    el.className = 'photo-status' + (kind ? ' ' + kind : '');
+  }
+
+  function photoReset(){
+    photoOriginalFileId = '';
+    photoFinalBase64 = '';
+    photoCutout = null;
+    document.getElementById('photo-enhance').style.display = 'none';
+    const prev = document.getElementById('photo-preview');
+    prev.style.display = 'none';
+    prev.removeAttribute('src');
+    document.getElementById('photo-accept').style.display = 'none';
+    document.getElementById('photo-accept').disabled = false;
+    document.getElementById('photo-take').textContent = 'Take photo';
+    document.getElementById('photo-take').disabled = false;
+    photoSetStatus('');
+  }
+
+  function openPhoto(code){
+    photoItem = allItems.find(function(i){ return i.code === code; });
+    if (!photoItem) return;
+    photoSetStep(1);
+    photoReset();
+    document.getElementById('photo-item').textContent =
+      photoItem.code + ' — ' + (photoItem.name || '') + (photoItem.size ? ' (' + photoItem.size + ')' : '');
+    const warn = document.getElementById('photo-warning');
+    warn.style.display = 'none';
+    document.getElementById('photo-overlay').classList.add('open');
+    SERVER.run.withSuccessHandler(function(st){
+      if (!st.keySet){
+        warn.style.display = 'block';
+        warn.textContent = 'Photoroom key is not set yet, so photos cannot be edited. Ask the app owner to add it in the script settings.';
+      } else if (st.sandbox){
+        warn.style.display = 'block';
+        warn.textContent = 'TEST MODE: results carry a Photoroom watermark. Not for the webshop.';
+      }
+    }).getPhotoStatus();
+    document.getElementById('photo-input').click();
+  }
+
+  [1, 2].forEach(function(n){
+    document.getElementById('photo-step-' + n).addEventListener('click', function(){
+      if (photoBusy || !photoItem) return;
+      photoSetStep(n);
+      photoReset();
+      document.getElementById('photo-input').click();
+    });
+  });
+
+  document.getElementById('photo-close').addEventListener('click', function(){
+    if (photoBusy) return;
+    document.getElementById('photo-overlay').classList.remove('open');
+  });
+
+  document.getElementById('photo-take').addEventListener('click', function(){
+    if (photoBusy) return;
+    photoReset();
+    document.getElementById('photo-input').click();
+  });
+
+  document.getElementById('photo-input').addEventListener('change', function(e){
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || !photoItem || photoBusy) return;
+    runPhotoPipeline(file);
+  });
+
+  async function runPhotoPipeline(file){
+    photoBusy = true;
+    document.getElementById('photo-take').disabled = true;
+    try {
+      // 1) Shrink the phone photo so the upload is fast.
+      photoSetStatus('Preparing photo…');
+      const shrunkBase64 = await new Promise(function(resolve, reject){
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = function(){
+          const scale = Math.min(1, PHOTO_SETTINGS.uploadMaxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * scale);
+          c.height = Math.round(img.naturalHeight * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg', 0.9).split(',')[1]);
+        };
+        img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('Could not read this photo. Please try again.')); };
+        img.src = url;
+      });
+
+      // 2) Server: save the original. Photo 1 also gets its background removed (Photoroom); photo 2 (close-up) does not.
+      const closeup = photoStep === 2;
+      photoSetStatus(closeup ? 'Saving original…' : 'Removing background… (about 5–10 seconds)');
+      const result = await new Promise(function(resolve, reject){
+        SERVER.run.withSuccessHandler(resolve).withFailureHandler(reject)
+          .processPhoto(photoItem.code, shrunkBase64, !closeup);
+      });
+      photoOriginalFileId = result.originalFileId;
+
+      // 3) Put the cutout on a white square and compress to JPEG.
+      photoSetStatus('Finishing image…');
+      const cutout = await new Promise(function(resolve, reject){
+        const img = new Image();
+        img.onload = function(){ resolve(img); };
+        img.onerror = function(){ reject(new Error('Could not read the edited image.')); };
+        img.src = closeup ? 'data:image/jpeg;base64,' + shrunkBase64 : 'data:' + result.cutoutMime + ';base64,' + result.cutoutBase64;
+      });
+
+      photoCutout = cutout;
+      photoEnhanceOn = PHOTO_SETTINGS.enhance;
+      photoRenderFinal();
+      document.getElementById('photo-accept').style.display = 'inline-block';
+      document.getElementById('photo-take').textContent = 'Retake';
+    } catch (err) {
+      photoSetStatus('Could not edit the photo: ' + (err && err.message ? err.message : err), 'error');
+    }
+    photoBusy = false;
+    document.getElementById('photo-take').disabled = false;
+  }
+
+  // Lifts a dark plant: stretches the highlights and brightens the midtones. Only touches the plant (not transparent pixels).
+  function photoEnhance(ctx, w, h){
+    const data = ctx.getImageData(0, 0, w, h);
+    const px = data.data;
+    const hist = new Array(256).fill(0);
+    let count = 0;
+    for (let i = 0; i < px.length; i += 4){
+      if (px[i + 3] < 128) continue;
+      hist[Math.round(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2])]++;
+      count++;
+    }
+    if (count < 100) return;
+    function pct(p){ let t = count * p, c = 0; for (let v = 0; v < 256; v++){ c += hist[v]; if (c >= t) return v; } return 255; }
+    const black = Math.min(pct(0.01), PHOTO_SETTINGS.blackCap);
+    const white = Math.max(pct(0.99), Math.round(255 / PHOTO_SETTINGS.maxGain));
+    const span = Math.max(1, white - black);
+    const med = Math.min(1, Math.max(0.01, (pct(0.5) - black) / span));
+    let gamma = Math.log(PHOTO_SETTINGS.targetMedian) / Math.log(med);
+    gamma = Math.min(1, Math.max(0.55, gamma));   // only brighten, never darken
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++){
+      const x = Math.min(1, Math.max(0, (v - black) / span));
+      lut[v] = Math.round(255 * Math.pow(x, gamma));
+    }
+    for (let i = 0; i < px.length; i += 4){
+      px[i] = lut[px[i]]; px[i + 1] = lut[px[i + 1]]; px[i + 2] = lut[px[i + 2]];
+    }
+    ctx.putImageData(data, 0, 0);
+  }
+
+  // Builds the final white square (with or without the brightness boost) and shows it in the preview.
+  function photoRenderFinal(){
+    const cutout = photoCutout;
+    const size = PHOTO_SETTINGS.squarePx;
+    const margin = Math.round(size * PHOTO_SETTINGS.marginPct);
+    const box = size - margin * 2;
+    // Photo 1: whole plant fitted inside the margin. Photo 2 (close-up): plain square crop, the photo covers the whole square.
+    const fit = photoStep === 2
+      ? Math.max(size / cutout.naturalWidth, size / cutout.naturalHeight)
+      : Math.min(box / cutout.naturalWidth, box / cutout.naturalHeight);
+    const drawW = Math.round(cutout.naturalWidth * fit);
+    const drawH = Math.round(cutout.naturalHeight * fit);
+
+    const plant = document.createElement('canvas');
+    plant.width = drawW;
+    plant.height = drawH;
+    const pctx = plant.getContext('2d');
+    pctx.imageSmoothingQuality = 'high';
+    pctx.drawImage(cutout, 0, 0, drawW, drawH);
+    if (photoEnhanceOn) photoEnhance(pctx, drawW, drawH);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(plant, Math.round((size - drawW) / 2), Math.round((size - drawH) / 2));
+
+    let quality = PHOTO_SETTINGS.startQuality;
+    let dataUrl = canvas.toDataURL('image/jpeg', quality);
+    while (dataUrl.length * 0.75 > PHOTO_SETTINGS.maxKB * 1024 && quality > PHOTO_SETTINGS.minQuality){
+      quality = Math.max(PHOTO_SETTINGS.minQuality, quality - 0.04);
+      dataUrl = canvas.toDataURL('image/jpeg', quality);
+    }
+    photoFinalBase64 = dataUrl.split(',')[1];
+    const kb = Math.round(photoFinalBase64.length * 0.75 / 1024);
+
+    const prev = document.getElementById('photo-preview');
+    prev.src = dataUrl;
+    prev.style.display = 'block';
+    const eb = document.getElementById('photo-enhance');
+    eb.style.display = 'inline-block';
+    eb.textContent = photoEnhanceOn ? 'Brightness boost: On' : 'Brightness boost: Off';
+    photoSetStatus(size + '×' + size + ' px · ' + kb + ' KB' + (kb > PHOTO_SETTINGS.maxKB ? ' (above ' + PHOTO_SETTINGS.maxKB + ' KB target)' : '') + '. Looks good?');
+  }
+
+  document.getElementById('photo-enhance').addEventListener('click', function(){
+    if (photoBusy || !photoCutout) return;
+    photoEnhanceOn = !photoEnhanceOn;
+    photoRenderFinal();
+  });
+
+  document.getElementById('photo-accept').addEventListener('click', function(){
+    if (photoBusy || !photoFinalBase64 || !photoItem) return;
+    photoBusy = true;
+    const acceptBtn = document.getElementById('photo-accept');
+    acceptBtn.disabled = true;
+    document.getElementById('photo-take').disabled = true;
+    photoSetStatus('Saving…');
+    const savedStep = photoStep;
+    SERVER.run.withSuccessHandler(function(res){
+      photoBusy = false;
+      acceptBtn.style.display = 'none';
+      photoFinalBase64 = '';
+      if (savedStep === 1){
+        photoSetStep(2);
+        photoSetStatus('Saved as ' + res.fileName + ' (photo 1, App toggle OFF). Next: take the close-up of the leaves.', 'ok');
+        document.getElementById('photo-take').textContent = 'Take close-up photo';
+      } else {
+        photoSetStatus('Saved as ' + res.fileName + ' (photo 2, App toggle ON). It is in the "Ready for ERP" Drive folder.', 'ok');
+        document.getElementById('photo-take').textContent = 'Take another photo';
+      }
+      document.getElementById('photo-take').disabled = false;
+    }).withFailureHandler(function(err){
+      photoBusy = false;
+      photoSetStatus('Could not save: ' + err.message, 'error');
+      acceptBtn.disabled = false;
+      document.getElementById('photo-take').disabled = false;
+    }).saveFinalPhoto(photoItem.code, photoItem.name, photoItem.size, photoFinalBase64, photoOriginalFileId, savedStep);
+  });
+
+
+  // ---------- Feedback: tap the thing, the app takes the screenshot ----------
+  // Same way as in the CRM, Plan del Dia, CT App and Count Cycle. Server side: Feedback.gs.
+
+  const FB = {
+    lib: 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    sri: 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H',
+    maxPhotos: 3, edge: 1400, quality: 0.78, maxChars: 900000, limitMs: 12000, mark: '#d9730d',
+    ask: {
+      '': 'What happened, or what would you like?',
+      Problem: 'What went wrong?',
+      Idea: 'What would make this better?',
+      Confusing: 'What was unclear?'
+    }
+  };
+  let fbPicking = null;
+  let fbKind = '';
+  let fbWhere = '';
+  let fbPhotos = []; // { b64, url, auto }
+  let fbSending = false;
+  let fbLibrary = null;
+
+  function fbEl(id){ return document.getElementById(id); }
+  function fbCut(s, n){ const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+
+  function fbNameOf(e){
+    if (e.matches('.card')) return fbCut(e.querySelector('.name').textContent || e.querySelector('.code').textContent, 60);
+    if (e.matches('.tile')) return fbCut(e.querySelector('.tile-title').textContent, 60);
+    if (e.matches('img')) return 'Photo';
+    return fbCut(e.getAttribute('aria-label') || e.placeholder || e.textContent, 60);
+  }
+
+  // The nearest thing a person would name: a chip, button, field, heading or table cell, else the whole card or tile.
+  function fbTargetOf(node){
+    if (!node || !node.closest) return null;
+    const hit = node.closest('.pill, button, input, textarea, summary, .tile, img, h1, h2, td, th, .crumb, .brand, .page-title') ||
+      node.closest('.card, .meta, .photo-hint, .photo-item, .photo-status, .photo-warning, .view-banner, #status-line, .section-label, .qs-label, .empty, .sheet');
+    return hit && fbNameOf(hit) ? hit : null;
+  }
+
+  // Screen > item > "thing", in the words on the screen.
+  function fbWhereOf(e){
+    const open = document.querySelector('.overlay.open .sheet');
+    const out = [];
+    if (open) out.push(fbCut(open.querySelector('h2').textContent, 40));
+    else if (e && e.closest('.topbar')) out.push('Top bar');
+    else if (fbEl('view-list').style.display === 'block') out.push(fbCut(fbEl('page-title').textContent, 40));
+    else out.push('Home');
+    if (open && open.closest('#photo-overlay') && photoItem) out.push(photoItem.name + ' (' + photoItem.code + ')');
+    if (!e){ out.push('Whole screen'); return out.join(' > '); }
+    const card = e.closest('.card');
+    if (card) out.push(fbNameOf(card) + ' (' + card.querySelector('.code').textContent + ')');
+    const row = e.closest('tr');
+    if (row && row.querySelector('.code-cell') && !e.matches('.code-cell')) out.push(row.querySelector('.code-cell').textContent);
+    if (e !== card && !e.matches('.sheet')) out.push('"' + fbNameOf(e) + '"');
+    return out.join(' > ');
+  }
+
+  function fbStart(){
+    if (fbPicking || fbEl('fb-overlay').classList.contains('open')) return;
+    fbKind = '';
+    fbPhotos = [];
+    fbEl('fb-text').value = '';
+    fbPick(false);
+  }
+
+  // fromForm: the person came back from the form, so Cancel returns to it.
+  function fbPick(fromForm){
+    const off = new AbortController();
+    const frame = document.createElement('div');
+    frame.className = 'pickbox';
+    frame.hidden = true;
+    const bar = document.createElement('div');
+    bar.className = 'pickbar';
+    bar.innerHTML = '<b role="status">Tap what your feedback is about</b><button class="all">Whole screen</button><button>Cancel</button>';
+    [frame, bar].forEach(function(x){ x.setAttribute('data-fbui', ''); });
+    const own = function(e){ return !!(e.target.closest && e.target.closest('[data-fbui]')); };
+    const on = function(name, fn){ document.addEventListener(name, fn, { capture:true, passive:false, signal:off.signal }); };
+    const show = function(t){
+      frame.hidden = !t;
+      if (!t) return;
+      const r = t.getBoundingClientRect();
+      frame.style.left = (r.left - 3) + 'px';
+      frame.style.top = (r.top - 3) + 'px';
+      frame.style.width = (r.width + 6) + 'px';
+      frame.style.height = (r.height + 6) + 'px';
+    };
+    const stop = function(){
+      off.abort();
+      bar.remove();
+      frame.remove();
+      document.documentElement.classList.remove('picking');
+      fbPicking = null;
+    };
+    const quit = function(){ stop(); if (fromForm) fbOpenForm(''); };
+    let chosen = false;
+    const choose = function(t){
+      if (chosen) return;
+      chosen = true;
+      show(t);
+      fbWhere = fbWhereOf(t);
+      bar.querySelector('b').textContent = 'Taking a screenshot…';
+      Array.prototype.forEach.call(bar.querySelectorAll('button'), function(b){ b.remove(); });
+      fbScreenshot(t).then(function(shot){
+        stop();
+        fbPhotos = fbPhotos.filter(function(p){ return !p.auto; });
+        if (shot) fbPhotos.unshift(shot);
+        fbPhotos = fbPhotos.slice(0, FB.maxPhotos);
+        fbOpenForm(shot ? 'The screenshot is added. Tap ✕ to leave it out.' : 'The screenshot did not work this time. You can add a photo.');
+      });
+    };
+    const buttons = bar.querySelectorAll('button');
+    buttons[0].addEventListener('click', function(){ choose(null); });
+    buttons[1].addEventListener('click', quit);
+
+    // Nothing behind the tap may react: every press is caught before the app sees it. Scrolling still works.
+    on('click', function(e){
+      if (own(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const t = fbTargetOf(e.target);
+      if (t) choose(t);
+    });
+    ['pointerdown','pointerup','mousedown','mouseup','dblclick','touchstart','touchend'].forEach(function(n){
+      on(n, function(e){ if (own(e)) return; e.stopImmediatePropagation(); if (n === 'mousedown') e.preventDefault(); });
+    });
+    on('mouseover', function(e){ if (!chosen) show(own(e) ? null : fbTargetOf(e.target)); });
+    on('scroll', function(){ if (!chosen) show(null); });
+    on('keydown', function(e){
+      if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if (!chosen) quit(); return; }
+      if (!own(e) && e.key !== 'Tab'){ e.preventDefault(); e.stopImmediatePropagation(); }
+    });
+    fbPicking = stop;
+    document.documentElement.classList.add('picking');
+    document.body.append(frame, bar);
+  }
+
+  function fbLoadLibrary(){
+    if (window.html2canvas) return Promise.resolve();
+    if (!fbLibrary) fbLibrary = new Promise(function(ok, no){
+      const s = document.createElement('script');
+      s.src = FB.lib;
+      s.integrity = FB.sri;
+      s.crossOrigin = 'anonymous';
+      s.onload = ok;
+      s.onerror = function(){ fbLibrary = null; s.remove(); no(new Error('library')); };
+      document.head.appendChild(s);
+    });
+    return fbLibrary;
+  }
+
+  // The screenshot library stops at color(srgb ...), which is what color-mix() turns into.
+  function fbPlainColor(v){
+    return v.replace(/color\(srgb ([^)]+)\)/g, function(all, body){
+      const parts = body.split('/');
+      const rgb = parts[0].trim().split(/\s+/).map(function(x){ return Math.round(Math.min(1, Math.max(0, Number(x) || 0)) * 255); });
+      return 'rgba(' + rgb.join(',') + ',' + (parts[1] || '1').trim() + ')';
+    });
+  }
+
+  // Changes only the copy that is drawn, never the page itself.
+  function fbPrepareCopy(doc, gridTop, gridHeight){
+    const win = doc.defaultView;
+    Array.prototype.forEach.call(doc.querySelectorAll('details:not([open]) > :not(summary)'), function(x){ x.remove(); });
+    const still = doc.createElement('style');
+    still.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important}';
+    doc.head.append(still);
+    const grid = doc.querySelector('.grid');
+    if (grid && gridHeight){ // keep the room of the cards that are left out, then scroll to the same place
+      grid.style.boxSizing = 'border-box';
+      grid.style.alignContent = 'start';
+      grid.style.paddingTop = gridTop + 'px';
+      grid.style.minHeight = gridHeight + 'px';
+      win.scrollTo(window.scrollX, window.scrollY);
+    }
+    Array.prototype.forEach.call(doc.querySelectorAll('.overlay'), function(x){
+      x.style.setProperty('background-color', fbPlainColor(win.getComputedStyle(x).backgroundColor), 'important');
+    });
+    // The library draws the text of a one-line field too high: show it as a centred box instead.
+    Array.prototype.forEach.call(doc.querySelectorAll('input'), function(x){
+      const words = x.value || x.placeholder;
+      if (!words || /^(checkbox|radio|file|hidden)$/.test(x.type)) return;
+      const cs = win.getComputedStyle(x);
+      const box = doc.createElement('div');
+      ['width','height','margin','padding','border','border-radius','box-sizing','flex','background-color','color','font'].forEach(function(p){
+        box.style.setProperty(p, cs.getPropertyValue(p));
+      });
+      box.style.display = 'flex';
+      box.style.alignItems = 'center';
+      box.style.whiteSpace = 'nowrap';
+      box.style.overflow = 'hidden';
+      if (!x.value) box.style.opacity = '.6';
+      box.textContent = words;
+      if (x.hasAttribute('data-fbpick')) box.setAttribute('data-fbpick', '');
+      x.replaceWith(box);
+    });
+  }
+
+  // The visible screen as a JPEG, or null when it did not work (the form opens without it).
+  function fbScreenshot(target){
+    const make = async function(){
+      await fbLoadLibrary();
+      if (target) target.setAttribute('data-fbpick', '');
+      const w = window.innerWidth, h = window.innerHeight;
+      // Lists can hold thousands of cards: only the ones on the screen go into the copy.
+      const skip = new Set();
+      let gridTop = 0, gridHeight = 0;
+      const grid = document.querySelector('.grid');
+      if (grid){
+        const top = grid.getBoundingClientRect().top;
+        gridHeight = grid.getBoundingClientRect().height;
+        let first = null;
+        Array.prototype.forEach.call(grid.children, function(c){
+          const r = c.getBoundingClientRect();
+          if (r.bottom < 0 || r.top > h || !r.height) skip.add(c);
+          else if (first === null) first = r.top;
+        });
+        if (first !== null) gridTop = Math.max(0, first - top);
+      }
+      let box = null;
+      const scale = Math.min(2, FB.edge / Math.max(w, h));
+      const canvas = await window.html2canvas(document.body, {
+        x: window.scrollX, y: window.scrollY, width: w, height: h, scale: scale,
+        useCORS: true, imageTimeout: 5000, logging: false,
+        backgroundColor: getComputedStyle(document.body).backgroundColor,
+        ignoreElements: function(e){ return skip.has(e) || e.hasAttribute('data-fbui'); },
+        onclone: function(doc){
+          fbPrepareCopy(doc, gridTop, gridHeight);
+          const m = doc.querySelector('[data-fbpick]');
+          if (m){ // measured inside the copy, so the outline is always on the right thing
+            const r = m.getBoundingClientRect();
+            box = { x: r.left, y: r.top, w: r.width, h: r.height };
+          }
+        }
+      });
+      if (box){
+        const g = canvas.getContext('2d');
+        g.setTransform(scale, 0, 0, scale, 0, 0);
+        g.strokeStyle = FB.mark;
+        g.lineWidth = 3;
+        g.strokeRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4);
+      }
+      return fbToPhoto(canvas, true);
+    };
+    const limit = new Promise(function(ok){ setTimeout(ok, FB.limitMs, null); });
+    return Promise.race([make().catch(function(err){ console.warn('Screenshot failed', err); return null; }), limit])
+      .finally(function(){ if (target) target.removeAttribute('data-fbpick'); });
+  }
+
+  function fbToPhoto(canvas, auto){
+    let q = FB.quality, url = canvas.toDataURL('image/jpeg', q);
+    while (url.length > FB.maxChars && q > 0.3){ q -= 0.15; url = canvas.toDataURL('image/jpeg', q); }
+    return { b64: url.split(',')[1], url: url, auto: !!auto };
+  }
+
+  function fbShrink(file){
+    return new Promise(function(ok, no){
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){
+        const k = Math.min(1, FB.edge / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(fbToPhoto(c, false));
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); no(new Error('image')); };
+      img.src = url;
+    });
+  }
+
+  function fbSay(m){ fbEl('fb-err').textContent = m; }
+
+  function fbOpenForm(info){
+    fbEl('fb-form').style.display = 'block';
+    fbEl('fb-thanks').style.display = 'none';
+    fbEl('fb-where').textContent = fbWhere;
+    fbEl('fb-info').textContent = info;
+    if (!fbEl('fb-name').value){ try { fbEl('fb-name').value = localStorage.getItem('wia-name') || ''; } catch (err) {} }
+    fbSay('');
+    fbDrawKinds();
+    fbDrawPhotos();
+    fbEl('fb-overlay').classList.add('open');
+  }
+
+  function fbCloseForm(){ if (!fbSending) fbEl('fb-overlay').classList.remove('open'); }
+
+  function fbDrawKinds(){
+    Array.prototype.forEach.call(fbEl('fb-kinds').children, function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-kind') === fbKind)); });
+    fbEl('fb-text').placeholder = FB.ask[fbKind];
+  }
+
+  function fbDrawPhotos(){
+    const box = fbEl('fb-photos');
+    box.innerHTML = '';
+    fbPhotos.forEach(function(p, i){
+      const d = document.createElement('div');
+      d.className = 'fb-ph';
+      d.innerHTML = '<img alt="' + (p.auto ? 'Screenshot' : 'Photo') + '"><button aria-label="Remove picture"><span>✕</span></button>';
+      d.querySelector('img').src = p.url;
+      d.querySelector('button').addEventListener('click', function(){
+        if (fbSending) return;
+        fbPhotos.splice(i, 1);
+        if (p.auto) fbEl('fb-info').textContent = '';
+        fbDrawPhotos();
+      });
+      box.appendChild(d);
+    });
+    fbEl('fb-add').style.display = fbPhotos.length < FB.maxPhotos ? '' : 'none';
+  }
+
+  async function fbAddFiles(files){
+    fbSay('');
+    for (const f of Array.from(files)){
+      if (fbPhotos.length >= FB.maxPhotos){ fbSay('Up to 3 pictures.'); break; }
+      try { fbPhotos.push(await fbShrink(f)); } catch (err) { fbSay('Could not read this image.'); }
+    }
+    fbDrawPhotos();
+  }
+
+  function fbSend(){
+    if (fbSending) return;
+    const text = fbEl('fb-text').value.trim(), name = fbEl('fb-name').value.trim();
+    if (!fbKind) return fbSay('Choose Problem, Idea or Confusing.');
+    if (text.length < 3) return fbSay('Please write a few words.');
+    if (!name) return fbSay('Please write your name.');
+    try { localStorage.setItem('wia-name', name); } catch (err) {}
+    fbSay('');
+    const controls = fbEl('fb-form').querySelectorAll('button, textarea, input');
+    const lock = function(on){
+      fbSending = on;
+      Array.prototype.forEach.call(controls, function(x){ x.disabled = on; });
+      fbEl('fb-send').textContent = on ? 'Sending…' : 'Send';
+    };
+    lock(true);
+    SERVER.run.withSuccessHandler(function(r){
+      lock(false);
+      fbEl('fb-form').style.display = 'none';
+      fbEl('fb-thanks').style.display = 'block';
+      fbEl('fb-thanks').textContent = r && r.lost ? 'Thank you! Your words were sent, but a picture could not be saved.' : 'Thank you! Your feedback was sent.';
+      fbEl('fb-text').value = '';
+      fbPhotos = [];
+      fbKind = '';
+    }).withFailureHandler(function(err){
+      lock(false);
+      fbSay('Not sent: ' + err.message + ' Your text is still here, please try again.');
+    }).submitFeedback({ kind: fbKind, text: text, where: fbWhere, name: name, photos: fbPhotos.map(function(p){ return p.b64; }) });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.fb-open'), function(b){ b.addEventListener('click', fbStart); });
+  Array.prototype.forEach.call(fbEl('fb-kinds').children, function(b){
+    b.addEventListener('click', function(){ fbKind = b.getAttribute('data-kind'); fbSay(''); fbDrawKinds(); });
+  });
+  fbEl('fb-again').addEventListener('click', function(){ fbEl('fb-overlay').classList.remove('open'); fbPick(true); });
+  fbEl('fb-close').addEventListener('click', fbCloseForm);
+  fbEl('fb-send').addEventListener('click', fbSend);
+  fbEl('fb-add').addEventListener('click', function(){ fbEl('fb-file').click(); });
+  fbEl('fb-file').addEventListener('change', function(){ const l = Array.from(this.files); this.value = ''; fbAddFiles(l); });
+  document.addEventListener('paste', function(e){
+    if (!fbEl('fb-overlay').classList.contains('open') || fbSending || !e.clipboardData || !e.clipboardData.files.length) return;
+    e.preventDefault();
+    fbAddFiles(e.clipboardData.files);
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && fbEl('fb-overlay').classList.contains('open')) fbCloseForm(); });
+
+  startApp();
+</script>
+<script src="https://accounts.google.com/gsi/client" async onload="drawGoogleButton()" onerror="googleFailed()"></script>
 </body>
 </html>
