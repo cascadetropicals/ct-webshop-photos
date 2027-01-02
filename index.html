@@ -223,8 +223,26 @@
   .signin .err{color:var(--bad);font-weight:600;overflow-wrap:anywhere;}
   .signin .err:empty{display:none;}
   #google-button{min-height:44px;}
-  .who{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:13px;color:var(--muted);}
-  .who button{border:none;background:none;color:var(--muted);font-size:13px;text-decoration:underline;min-height:44px;padding:0 6px;}
+  /* ===== Menu and What's new (GitHub version only) ===== */
+  .menu-wrap{position:relative;flex-shrink:0;}
+  .topbar .menu-btn{display:grid;place-items:center;width:44px;padding:0;}
+  .menu-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;}
+  .news-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2F8F4E;color:#fff;font-size:12px;font-weight:700;line-height:1;}
+  .news-count:empty{display:none;}
+  .menu-wrap > .news-count{position:absolute;top:-7px;right:-7px;border:2px solid #fff;pointer-events:none;}
+  .menu{position:absolute;top:52px;right:0;width:min(290px,calc(100vw - 24px));padding:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);}
+  .menu[hidden]{display:none;}
+  .menu button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:0 12px;border:none;border-radius:8px;background:none;font-size:15px;font-weight:600;text-align:left;}
+  .menu button:hover{background:var(--surface-2);}
+  .menu #who-name{display:block;margin:6px 0 0;padding:10px 12px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;overflow-wrap:anywhere;}
+  .news-sheet{width:min(460px,92vw);}
+  .news-row{display:flex;gap:10px;padding:13px 0;border-top:1px solid var(--line);}
+  .news-row i{flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;}
+  .news-row.new i{background:#2F8F4E;}
+  .news-row.new span{font-weight:600;}
+  .news-row span{flex:1;min-width:0;}
+  .news-row time{flex:none;color:var(--muted);font-size:13px;line-height:22px;}
+  @media (max-width:640px){#open-checklist .long{display:none;}#open-checklist .word{display:inline-block;}#open-checklist .word::first-letter{text-transform:uppercase;}}
 </style>
 </head>
 <body>
@@ -233,9 +251,18 @@
   <div class="brand" id="brand-title">Webshop Image Audit</div>
   <div class="page-title" id="page-title" style="display:none;"></div>
   <div class="spacer"></div>
-  <button class="checklist-btn" id="open-checklist">Photo checklist (<span id="checklist-count">0</span>)</button>
+  <button class="checklist-btn" id="open-checklist" aria-label="Photo checklist"><span class="long">Photo </span><span class="word">checklist</span> (<span id="checklist-count">0</span>)</button>
   <button class="checklist-btn fb-open" aria-label="Feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button>
   <div class="meta" id="generated-line">Loading…</div>
+  <div class="menu-wrap">
+    <button class="checklist-btn menu-btn" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <span class="news-count" id="menu-count" aria-hidden="true"></span>
+    <div class="menu" id="menu" hidden>
+      <button id="menu-news">What's new<span class="news-count" id="menu-news-count"></span></button>
+      <span id="who-name"></span>
+      <button id="sign-out">Sign out</button>
+    </div>
+  </div>
 </div>
 
 <div id="view-home">
@@ -248,7 +275,6 @@
 
   <div class="section-label">At a glance</div>
   <div class="tiles" id="glance-tiles"></div>
-  <div class="who"><span id="who-name"></span><button id="sign-out">Sign out</button></div>
 </div>
 
 <div id="view-list">
@@ -314,6 +340,14 @@
       <button class="primary" id="photo-accept" style="display:none;">Accept &amp; save</button>
     </div>
     <button class="fb-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>
+  </div>
+</div>
+
+<div class="overlay" id="news-overlay">
+  <div class="sheet news-sheet" role="dialog" aria-modal="true" aria-labelledby="news-title">
+    <button class="close-btn" id="news-close">Close ✕</button>
+    <h2 id="news-title">What's new</h2>
+    <div id="news-list"></div>
   </div>
 </div>
 
@@ -462,13 +496,84 @@
   }
 
   function startApp(){
+    startMenu();
     document.getElementById('sign-out').addEventListener('click', function(){
+      menuShow(false);
       allItems = [];
       endSession('');
       goHome();
     });
     if (session && session.token){ showWho(); loadData(); }
     else showSignin('');
+  }
+
+  // ---------- Menu and What's new (GitHub version only) ----------
+  // WHAT'S NEW: at EVERY deploy add one short line on top per change people notice
+  // (n = highest n + 1, never reuse an n, d = deploy date in Pacific time, keep 12 lines).
+  const WHATS_NEW = [
+    { n: 7, d: '2027-01-02', en: 'Sign out is now in the menu, top right' },
+    { n: 6, d: '2026-12-31', en: 'Clear message when the monthly photo limit is reached' },
+    { n: 5, d: '2026-12-31', en: 'Sign in with your Google account' },
+    { n: 4, d: '2026-12-31', en: 'Send feedback by tapping what it is about' },
+    { n: 3, d: '2026-12-30', en: 'At a glance tiles now open their lists' },
+    { n: 2, d: '2026-12-30', en: 'Checklist shows how long items have been waiting' },
+    { n: 1, d: '2026-12-30', en: 'Request a new photo for any item' }
+  ];
+  const WN_KEY = 'webshop-photos.whatsNew'; // own name: all apps share cascadetropicals.github.io
+  const menuEl = function(id){ return document.getElementById(id); };
+  let wnMemory = null; // used when the browser cannot store anything
+
+  function wnTop(){ return Math.max.apply(null, [0].concat(WHATS_NEW.map(function(u){ return u.n; }))); }
+  function wnSeen(){
+    if (wnMemory !== null) return wnMemory;
+    try { const v = localStorage.getItem(WN_KEY); return v === null ? wnTop() - 3 : Number(v) || 0; } catch (err) { return wnTop(); }
+  }
+
+  // The same green number on the menu button and on the line "What's new" in the menu.
+  function wnDraw(){
+    const n = WHATS_NEW.filter(function(u){ return u.n > wnSeen(); }).length;
+    ['menu-count', 'menu-news-count'].forEach(function(id){ menuEl(id).textContent = n || ''; });
+    menuEl('menu-btn').setAttribute('aria-label', 'Menu' + (n ? ', ' + n + (n === 1 ? ' update' : ' updates') : ''));
+  }
+
+  function menuShow(open){
+    menuEl('menu').hidden = !open;
+    menuEl('menu-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function newsOpen(){
+    const seen = wnSeen();
+    wnMemory = wnTop();
+    try { localStorage.setItem(WN_KEY, String(wnMemory)); } catch (err) {}
+    const list = menuEl('news-list');
+    list.textContent = '';
+    WHATS_NEW.forEach(function(u){
+      const row = document.createElement('div'), text = document.createElement('span'), day = document.createElement('time');
+      row.className = 'news-row' + (u.n > seen ? ' new' : '');
+      text.textContent = u.en;
+      day.textContent = new Date(u.d + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric' });
+      row.append(document.createElement('i'), text, day);
+      list.append(row);
+    });
+    menuShow(false);
+    menuEl('news-overlay').classList.add('open');
+    menuEl('news-close').focus();
+    wnDraw();
+  }
+  function newsClose(){ menuEl('news-overlay').classList.remove('open'); menuEl('menu-btn').focus(); }
+
+  function startMenu(){
+    menuEl('menu-btn').addEventListener('click', function(){ menuShow(menuEl('menu').hidden); });
+    menuEl('menu-news').addEventListener('click', newsOpen);
+    menuEl('news-close').addEventListener('click', newsClose);
+    menuEl('news-overlay').addEventListener('click', function(e){ if (e.target === this) newsClose(); });
+    document.addEventListener('click', function(e){ if (!e.target.closest('.menu-wrap')) menuShow(false); });
+    document.addEventListener('keydown', function(e){
+      if (e.key !== 'Escape') return;
+      if (menuEl('news-overlay').classList.contains('open')) newsClose();
+      else if (!menuEl('menu').hidden){ menuShow(false); menuEl('menu-btn').focus(); }
+    });
+    wnDraw();
   }
 
 
